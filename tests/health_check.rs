@@ -1,9 +1,11 @@
 //! test for health check endpoint 
+
+use std::net::TcpListener;
 #[tokio::test]
 async fn health_heck_works(){
-    spwan_app();
+    let address = spwan_app();
     let client = reqwest::Client::new();
-    let response = client.get("http://localhost:8000/health_check")
+    let response = client.get(&format!("{}/health_check", address))
                          .send()
                          .await
                          .expect("Failed to execute request");
@@ -11,7 +13,10 @@ async fn health_heck_works(){
     assert_eq!(Some(0), response.content_length());
 }
 
-fn spwan_app() {
-    let server = zero2prod::run().expect("fAILED TO BIND ADDRESS");
+fn spwan_app() -> String{
+    let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
+    let port = listener.local_addr().unwrap().port();
+    let server = zero2prod::run(listener).expect("fAILED TO BIND ADDRESS");
     let _ = tokio::spawn(server);
+    format!("http://127.0.0.1:{}", port)
 }
