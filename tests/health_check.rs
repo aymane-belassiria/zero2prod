@@ -1,6 +1,9 @@
 //! test for health check endpoint 
 use std::net::TcpListener;
 
+use sqlx::{PgConnection, Connection};
+use zero2prod::configuration;
+
 #[tokio::test]
 async fn health_check_works(){
     let address = spawn_app();
@@ -24,6 +27,10 @@ fn spawn_app() -> String{
 #[tokio::test]
 async fn subscribe_return_a_200_for_valid_form_data(){
     let app_address = spawn_app();
+    let configuration = configuration::get_configuration().expect("Failed to read configuration");
+    println!("Configuration: {:?}", configuration.database);
+    let connection_string = configuration.database.connection_string();
+    let _connection = PgConnection::connect(&connection_string).await.expect("Failed to conenct to database");
     let client = reqwest::Client::new();
     let body = "name=aymane%20belassiria&email=aymane@test.com";
     let response = client.post(&format!("{}/subscriptions", &app_address))

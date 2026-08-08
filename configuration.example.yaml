@@ -1,7 +1,7 @@
 application_port: 8000
 database:
-host: ""
-port: 
-username: ""
-password: ""
-database_name: "zero2prod"
+  host: ""
+  port: 
+  username: ""
+  password: ""
+  database_name: "zero2prod"
