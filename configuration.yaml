@@ -1,7 +1,7 @@
 application_port: 8000
 database:
   host: "127.0.0.1"
-  port: 5433
-  username: "macbookair"
-  password: "x"
+  port: 1337
+  username: "root"
+  password: "root"
   database_name: "zero2prod"
