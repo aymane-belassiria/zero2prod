@@ -1,8 +1,9 @@
 //! test for health check endpoint 
 use std::net::TcpListener;
 
-use sqlx::{PgPool};
-use zero2prod::configuration;
+use sqlx::{PgPool, PgConnection, Connection, Executor};
+use zero2prod::configuration::{self, DatabaseSettings};
+use uuid::Uuid;
 
 pub struct TestApp{
     pub address: String,
@@ -25,16 +26,29 @@ async fn spawn_app() -> TestApp{
     let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
     let port = listener.local_addr().unwrap().port();
     let address = format!("http://127.0.0.1:{}", port);
-    let configuration = configuration::get_configuration().expect("Failed to load configuration");
-    let connection_pool = PgPool::connect(
-        &configuration.database.connection_string()
-    ).await.expect("Faield to connect to the db");
+    let mut configuration = configuration::get_configuration().expect("Failed to load configuration");
+    configuration.database.database_name = Uuid::new_v4().to_string();
+    let connection_pool = configure_database(&configuration.database).await;
     let server = zero2prod::startup::run(listener, connection_pool.clone()).expect("fAILED TO BIND ADDRESS");
     let _ = tokio::spawn(server);
     TestApp{
         address,
         db_pool: connection_pool,
     }
+}
+
+pub async fn configure_database(config: &DatabaseSettings) -> PgPool{
+    let mut connection = PgConnection::connect(
+        &config.connection_string_without_db()
+    ).await.expect("Failed to connect to the db");
+    connection.execute(
+        format!(r#"CREATE DATABASE "{}";"#, config.database_name).as_str()
+    ).await.expect("Failed to create database");
+    let connection_pool = PgPool::connect(&config.connection_string())
+                                                                    .await
+                                                                    .expect("Failed to connect to database");
+    sqlx::migrate!("./migrations").run(&connection_pool).await.expect("Failed to migrate database");
+    connection_pool
 }
 
 #[tokio::test]
