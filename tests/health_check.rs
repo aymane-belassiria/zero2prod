@@ -1,7 +1,7 @@
 //! test for health check endpoint 
 use std::net::TcpListener;
 
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{PgPool};
 use zero2prod::configuration;
 
 pub struct TestApp{
@@ -11,9 +11,9 @@ pub struct TestApp{
 
 #[tokio::test]
 async fn health_check_works(){
-    let testApp = spawn_app().await;
+    let test_app = spawn_app().await;
     let client = reqwest::Client::new();
-    let response = client.get(&format!("{}/health_check", testApp.address))
+    let response = client.get(&format!("{}/health_check", test_app.address))
                          .send()
                          .await
                          .expect("Failed to execute request");
@@ -39,10 +39,10 @@ async fn spawn_app() -> TestApp{
 
 #[tokio::test]
 async fn subscribe_return_a_200_for_valid_form_data(){
-    let testApp = spawn_app().await;
+    let test_app = spawn_app().await;
     let client = reqwest::Client::new();
     let body = "name=aymane%20belassiria&email=aymane@test.com";
-    let response = client.post(&format!("{}/subscriptions", &testApp.address))
+    let response = client.post(&format!("{}/subscriptions", &test_app.address))
                             .header("Content-Type", "application/x-www-form-urlencoded")
                             .body(body)
                             .send()
@@ -50,16 +50,17 @@ async fn subscribe_return_a_200_for_valid_form_data(){
                             .expect("Failed to execute request");
     assert_eq!(200, response.status());
     let saved = sqlx::query!("SELECT email, name FROM subscriptions",)
-        .fetch_one(&testApp.db_pool)
+        .fetch_one(&test_app.db_pool)
         .await
         .expect("Failed to fetch saved subscription");
+    println!("result: {:?}", saved);
     assert_eq!(saved.email, "aymane@test.com");
     assert_eq!(saved.name, "aymane belassiria");
 }
 
 #[tokio::test]
 async fn subscribe_return_a_400_for_invalid_form_data(){
-    let testApp = spawn_app().await;
+    let test_app = spawn_app().await;
     let client = reqwest::Client::new();
     let test_cases = vec![
         ("name=aymane%20belassiria", "missing email"),
@@ -67,7 +68,7 @@ async fn subscribe_return_a_400_for_invalid_form_data(){
         ("", "missing both name and email")
     ];
     for (invalid_body, error_message) in test_cases {
-        let response = client.post(&format!("{}/subscriptions", &testApp.address))
+        let response = client.post(&format!("{}/subscriptions", &test_app.address))
                                              .header("Content-Type", "application/x-www-form-urlencoded")
                                              .body(invalid_body)
                                              .send()
